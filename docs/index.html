@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Guillermo Álvarez González">
+<title>SOHO Network 3D Model | AI &amp; Data Engineering Lab</title>
+<style>
+  :root {
+    --ink: #1d2733; --muted: #5d6b7a; --card: rgba(255,255,255,.92);
+    --line: #d8dee6; --accent: #2f80ed;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e9eef3;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; color: var(--ink); }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; }
+  .labels { position: absolute; top: 0; left: 0; pointer-events: none; }
+  .card { position: fixed; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(20,40,70,.12); backdrop-filter: blur(6px); }
+  #title { top: 16px; left: 16px; padding: 14px 18px; max-width: 420px; }
+  #title h1 { margin: 0 0 4px; font-size: 18px; letter-spacing: .2px; }
+  #title p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  #title .hint { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  #controls { top: 16px; right: 16px; padding: 12px; width: 230px; }
+  #controls h2, #legend h2, #info h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin: 0 0 8px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  button { font: inherit; font-size: 12.5px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #legend { left: 16px; bottom: 16px; padding: 12px 14px; width: 330px; }
+  .vlan { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; border-radius: 6px;
+    font-size: 12.5px; cursor: pointer; }
+  .vlan:hover { background: #eef3f8; }
+  .vlan.active { background: #1d2733; color: #fff; }
+  .vlan .net { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .vlan.active .net { color: #c9d3de; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+  .cables { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 12px; color: var(--muted); }
+  .cables span { display: flex; align-items: center; gap: 6px; }
+  .ln { width: 26px; height: 0; border-top: 3px solid; flex: none; }
+  .ln.dash { border-top-style: dashed; }
+  #info { right: 16px; bottom: 16px; width: 340px; padding: 14px 16px; max-height: calc(100vh - 330px); overflow: auto; }
+  #info .id { font-size: 22px; font-weight: 700; margin: 0; }
+  #info .eq { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+  #info table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  #info td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  #info td:first-child { color: var(--muted); width: 34%; padding-right: 8px; }
+  .chip { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #fff; font-size: 11.5px; margin: 1px 2px 1px 0; }
+  #info .close { float: right; border: 0; background: transparent; font-size: 18px; padding: 0 4px; color: var(--muted); }
+  .label { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 5px;
+    padding: 2px 7px 2px 5px; border-radius: 999px; background: rgba(255,255,255,.95); border: 1px solid #cdd5de;
+    font-size: 11.5px; font-weight: 600; color: var(--ink); white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+    transition: opacity .2s, transform .15s; user-select: none; }
+  .label:hover { transform: scale(1.08); }
+  .label .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .label.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .zone { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(29,39,51,.55);
+    white-space: nowrap; pointer-events: none; }
+  .cloud { font-size: 13px; font-weight: 700; color: #1d2733; background: rgba(255,255,255,.85); padding: 3px 9px;
+    border-radius: 8px; pointer-events: none; }
+  body.shot #controls, body.shot #info, body.shot #title .hint { display: none; }
+  @media (max-width: 900px) { #legend, #info { display: none; } #controls { width: 190px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<header class="card" id="title">
+  <h1>SOHO Network: AI &amp; Data Engineering Lab</h1>
+  <p>Interactive 3D model of the network: ISP fiber, OPNsense firewall, managed switches, Wi-Fi 6 access point,
+     NAS, UPS and every end device, with the six VLANs.</p>
+  <p class="hint">Drag to rotate · Right-drag to pan · Scroll to zoom · Click a device or a VLAN</p>
+</header>
+
+<div class="card" id="controls">
+  <h2>Views</h2>
+  <div class="btns" id="views">
+    <button data-view="overview" class="on">Overview</button>
+    <button data-view="rack">Network closet</button>
+    <button data-view="desks">Workstations</button>
+    <button data-view="wireless">Wireless</button>
+    <button data-view="guest">Guest area</button>
+    <button data-view="top">Top view</button>
+  </div>
+  <h2>Layers</h2>
+  <div class="btns" id="layers">
+    <button data-layer="labels" class="on">Labels</button>
+    <button data-layer="wifi" class="on">Wi-Fi</button>
+    <button data-layer="power" class="on">Backup power</button>
+    <button data-layer="traffic" class="on">Traffic</button>
+  </div>
+</div>
+
+<div class="card" id="legend">
+  <h2>VLANs (click to isolate)</h2>
+  <div id="vlans"></div>
+  <div class="cables">
+    <span><i class="ln" style="border-color:#00b8e6"></i>Fiber optic</span>
+    <span><i class="ln" style="border-color:#222"></i>Ethernet WAN</span>
+    <span><i class="ln" style="border-color:#8e9aaf"></i>Ethernet (VLAN color)</span>
+    <span><i class="ln" style="border-color:#455a64;border-top-width:5px"></i>802.1Q trunk</span>
+    <span><i class="ln dash" style="border-color:#2f80ed"></i>Wi-Fi (WPA3)</span>
+    <span><i class="ln dash" style="border-color:#e53935"></i>Backup power</span>
+  </div>
+</div>
+
+<aside class="card" id="info"></aside>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ------------------------------------------------------------------ data */
+const VLANS = {
+  10: { name: 'MANAGEMENT', net: '192.168.10.0/24', color: '#8e9aaf' },
+  20: { name: 'STAFF',      net: '192.168.20.0/24', color: '#2f80ed' },
+  30: { name: 'SERVERS',    net: '192.168.30.0/24', color: '#9b51e0' },
+  40: { name: 'PRINTERS',   net: '192.168.40.0/24', color: '#f2994a' },
+  50: { name: 'GUESTS',     net: '192.168.50.0/24', color: '#e2b007' },
+  60: { name: 'AI LAB',     net: '192.168.60.0/24', color: '#27ae60' },
+};
+const ALL = [10, 20, 30, 40, 50, 60];
+const C = { fiber: '#00b8e6', wan: '#222222', trunk: '#455a64', power: '#e53935', infra: '#455a64' };
+
+const DEVICES = {
+  'ONT-01': { eq: 'ISP fiber termination equipment (ONT)', vlans: [], dot: C.fiber, rows: [
+    ['Model', 'ISP-provided fiber Optical Network Terminal (exact model assigned by provider)'],
+    ['Network', 'Outside the LAN (ISP side)'],
+    ['Connection', 'Fiber optic from the street / ISP; Ethernet to FW-01 WAN (em0)'],
+    ['Power', 'Protected by UPS-01']] },
+  'FW-01': { eq: 'Router / firewall', vlans: ALL, dot: C.infra, rows: [
+    ['Model', 'Protectli Vault Pro VP4630e: Intel Core i3-10110U, 6× 2.5GbE, 16GB DDR4, 500GB NVMe SSD'],
+    ['OS / firmware', 'OPNsense 26.7 (amd64)'],
+    ['IP addresses', 'Gateway .1 of every VLAN (192.168.10.1 … 192.168.60.1); WAN em0: dynamic DHCP'],
+    ['Services', 'Routing, NAT, firewall rules, DHCP (Dnsmasq), DNS (Unbound)'],
+    ['Policy', 'All inter-VLAN traffic blocked by default unless permitted by a rule'],
+    ['Connection', 'WAN ← ONT-01 (Ethernet); 802.1Q trunk → SW-01'],
+    ['Power', 'Protected by UPS-01']] },
+  'SW-01': { eq: 'Main managed switch', vlans: ALL, dot: C.infra, rows: [
+    ['Model', 'TP-Link JetStream TL-SG3428XMP: 24× Gigabit PoE+, 4× 10GbE SFP+, 384W PoE budget'],
+    ['IP address', '192.168.10.2 (Static, VLAN 10 MANAGEMENT)'],
+    ['Trunk VLANs', '10, 20, 30, 40, 50, 60'],
+    ['Connects', 'FW-01, PC-01, PC-02, PC-03, PC-04, NAS-01, PRN-01, SW-02'],
+    ['Power', 'Protected by UPS-01']] },
+  'SW-02': { eq: 'Additional managed switch', vlans: [10, 20, 50, 60], dot: C.infra, rows: [
+    ['Model', 'TP-Link JetStream TL-SG2210MP: 10-port managed Gigabit, 8× PoE+, 2× SFP'],
+    ['IP address', '192.168.10.3 (Static, VLAN 10 MANAGEMENT)'],
+    ['Trunk VLANs', '10, 20, 50, 60'],
+    ['Connects', 'SW-01 (uplink) and AP-01 (PoE+)'],
+    ['Power', 'Protected by UPS-01']] },
+  'AP-01': { eq: 'Wi-Fi access point', vlans: [10, 20, 50, 60], dot: C.infra, rows: [
+    ['Model', 'TP-Link Omada EAP670 V2: AX5400 Wi-Fi 6, dual-band, 2.5GbE PoE+'],
+    ['IP address', '192.168.10.4 (Static, VLAN 10 MANAGEMENT)'],
+    ['SSIDs', 'STAFF (VLAN 20), GUEST (VLAN 50), AI-LAB (VLAN 60), WPA3'],
+    ['Management', 'TP-Link Omada Software Controller'],
+    ['Connection', 'Ethernet uplink to SW-02 (802.1Q trunk)']] },
+  'NAS-01': { eq: 'Network-attached storage (NAS)', vlans: [30], rows: [
+    ['Model', 'Synology DS925+ 4-bay: 4× 8TB NAS HDDs (32TB raw), additional RAM and NVMe cache'],
+    ['OS', 'Synology DiskStation Manager (DSM)'],
+    ['IP address', '192.168.30.10 (Static)'],
+    ['Access', 'Allowed from STAFF and AI LAB'],
+    ['Role', 'Shared files, datasets, models and backups'],
+    ['Power', 'Protected by UPS-01']] },
+  'PRN-01': { eq: 'Network printer', vlans: [40], rows: [
+    ['Model', 'Brother MFC-L5915DW: monochrome laser multifunction, up to 50ppm, Gigabit Ethernet and Wi-Fi'],
+    ['IP address', '192.168.40.10 (Static)'],
+    ['Access', 'Allowed from STAFF; blocked from AI LAB'],
+    ['Connection', 'Ethernet to SW-01']] },
+  'UPS-01': { eq: 'Uninterruptible power supply (UPS)', vlans: [], dot: C.power, rows: [
+    ['Model', 'APC Smart-UPS SMT1500C: 1500VA class, 1000W output'],
+    ['Protects', 'ONT-01, FW-01, SW-01, SW-02, AP-01, NAS-01'],
+    ['Role', 'Temporary power during electrical interruptions, allowing a safe shutdown']] },
+  'PC-01': { eq: 'Basic Windows desktop for Office', vlans: [20], rows: [
+    ['Model', 'Dell OptiPlex 7020 SFF: Intel Core i5-14500, 8GB DDR5, 256GB NVMe'],
+    ['OS', 'Windows 11 Pro 64-bit'],
+    ['IP address', '192.168.20.50 (DHCP reservation)'],
+    ['Connection', 'Ethernet to SW-01']] },
+  'PC-02': { eq: 'High-performance Windows desktop', vlans: [60], rows: [
+    ['Model', 'Lenovo ThinkStation P3 Tower Gen 2: Intel Core Ultra 9 285, NVIDIA RTX 2000 Ada 16GB, 32GB DDR5, 2TB SSD'],
+    ['OS', 'Windows 11 Pro 64-bit'],
+    ['IP address', '192.168.60.50 (DHCP reservation)'],
+    ['Connection', 'Ethernet to SW-01']] },
+  'PC-03': { eq: 'Linux desktop', vlans: [60], rows: [
+    ['Model', 'Lenovo ThinkStation P3 Gen 2 30HT004RUS: Intel Core Ultra 5 235, 16GB DDR5, 512GB SSD'],
+    ['OS', 'Ubuntu Desktop 64-bit (LTS)'],
+    ['IP address', '192.168.60.51 (DHCP reservation)'],
+    ['Connection', 'Ethernet to SW-01']] },
+  'PC-04': { eq: 'Macintosh desktop', vlans: [20], rows: [
+    ['Model', 'Apple iMac 24-inch M6: 10-core CPU/GPU, 16GB unified memory, 256GB SSD'],
+    ['OS', 'macOS'],
+    ['IP address', '192.168.20.51 (DHCP reservation)'],
+    ['Connection', 'Ethernet to SW-01']] },
+  'LT-01': { eq: 'Basic Windows laptop', vlans: [20], rows: [
+    ['Model', 'HP ProBook 460 G11: Intel Core Ultra 5 125U, 16GB RAM, 256GB SSD, 16-inch'],
+    ['OS', 'Windows 11 64-bit'],
+    ['IP address', 'Dynamic DHCP (192.168.20.100–199)'],
+    ['Connection', 'Wi-Fi, SSID STAFF (WPA3)']] },
+  'LT-02': { eq: 'Windows gaming / high-performance laptop', vlans: [60], rows: [
+    ['Model', 'Lenovo Legion Pro 5 Gen 10: AMD Ryzen 9 9955HX, NVIDIA RTX 5060, 16GB DDR5, 1TB SSD'],
+    ['OS', 'Windows 11 Home 64-bit'],
+    ['IP address', 'Dynamic DHCP (192.168.60.100–199)'],
+    ['Connection', 'Wi-Fi, SSID AI-LAB (WPA3)']] },
+  'LT-03': { eq: 'Macintosh laptop', vlans: [20], rows: [
+    ['Model', 'Apple MacBook Air 15-inch M5: 10-core CPU/GPU, 16GB unified memory, 512GB SSD'],
+    ['OS', 'macOS'],
+    ['IP address', 'Dynamic DHCP (192.168.20.100–199)'],
+    ['Connection', 'Wi-Fi, SSID STAFF (WPA3)']] },
+  'TAB-01': { eq: 'Tablet', vlans: [20], rows: [
+    ['Model', 'Apple iPad 11-inch A16, 128GB, Wi-Fi'],
+    ['IP address', 'Dynamic DHCP (192.168.20.100–199)'],
+    ['Connection', 'Wi-Fi, SSID STAFF (WPA3)']] },
+  'MOB-01': { eq: 'Smartphone', vlans: [20], rows: [
+    ['Model', 'Google Pixel 11, 256GB, unlocked, Android'],
+    ['IP address', 'Dynamic DHCP (192.168.20.100–199)'],
+    ['Connection', 'Wi-Fi, SSID STAFF (WPA3)']] },
+  'GUEST': { eq: 'Guest devices (visitors)', vlans: [50], rows: [
+    ['IP address', 'Dynamic DHCP (192.168.50.100–199)'],
+    ['Connection', 'Wi-Fi, SSID GUEST (WPA3)'],
+    ['Firewall', 'DNS to the firewall and Internet allowed; access to internal networks (PRIVATE_NETWORKS) blocked']] },
+};
+
+/* ----------------------------------------------------------------- setup */
+const params = new URLSearchParams(location.search);
+if (params.get('shot') === '1') document.body.classList.add('shot');
+
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#e9eef3');
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+app.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+labelRenderer.domElement.className = 'labels';
+app.appendChild(labelRenderer.domElement);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+scene.add(new THREE.HemisphereLight('#ffffff', '#b9b2a6', 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+sun.position.set(7, 14, 9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 40 });
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 1.2;
+controls.maxDistance = 40;
+
+/* --------------------------------------------------------------- helpers */
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.05, ...o });
+function box(w, h, d, m, x = 0, y = 0, z = 0, parent) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'string' ? mat(m) : m);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  if (parent) parent.add(mesh);
+  return mesh;
+}
+function cyl(rt, rb, h, m, x = 0, y = 0, z = 0, parent, seg = 24) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), typeof m === 'string' ? mat(m) : m);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  if (parent) parent.add(mesh);
+  return mesh;
+}
+const screenMat = (c = '#3a6ea5') => mat('#0d1117', { emissive: c, emissiveIntensity: 0.55, roughness: 0.25 });
+const blinkers = [];
+function led(color, x, y, z, parent, s = 0.012) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s * 0.5),
+    new THREE.MeshBasicMaterial({ color }));
+  m.position.set(x, y, z); parent.add(m);
+  blinkers.push({ m, phase: Math.random() * 10, speed: 2 + Math.random() * 6 });
+  return m;
+}
+
+/* ------------------------------------------------------------------ room */
+const W = 16, Dp = 12, WALL_H = 3;
+const floor = box(W, 0.1, Dp, mat('#e6e1d8', { roughness: 0.9 }), 0, -0.05, 0, scene);
+floor.castShadow = false;
+const grid = new THREE.GridHelper(16, 32, '#d6d0c4', '#ddd8ce');
+grid.scale.z = Dp / W; grid.position.y = 0.002; scene.add(grid);
+box(W, WALL_H, 0.15, mat('#f3f0ea', { roughness: 0.95 }), 0, WALL_H / 2, -Dp / 2 - 0.075, scene);
+box(0.15, WALL_H, Dp, mat('#f6f3ee', { roughness: 0.95 }), -W / 2 - 0.075, WALL_H / 2, 0, scene);
+box(W + 0.15, 0.12, 0.16, '#cfc8bb', -0.075, 0.06, -Dp / 2 + 0.005, scene);
+box(0.16, 0.12, Dp, '#cfc8bb', -W / 2 + 0.005, 0.06, 0, scene);
+
+function zone(x0, x1, z0, z1, color, text, labelPos) {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false }));
+  g.rotation.x = -Math.PI / 2; g.position.set((x0 + x1) / 2, 0.006, (z0 + z1) / 2); scene.add(g);
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }));
+  edge.rotation.x = -Math.PI / 2; edge.position.copy(g.position); edge.position.y = 0.007; scene.add(edge);
+  if (text) {
+    const d = document.createElement('div'); d.className = 'zone'; d.textContent = text;
+    const o = new CSS2DObject(d); o.position.copy(labelPos || V(x0 + 0.1, 0.02, z1 - 0.15));
+    o.center.set(0, 1); scene.add(o); zoneLabels.push(o);
+  }
+}
+const zoneLabels = [];
+zone(-8, -5.55, -6, -4.1, VLANS[10].color, 'Network closet', V(-7.9, 0.02, -4.2));
+zone(-5.2, -4.0, -6, -4.6, VLANS[40].color, 'Printers', V(-5.15, 0.02, -4.65));
+zone(-4.5, -0.3, -3.4, -0.9, VLANS[20].color, 'Staff', V(-4.45, 0.02, -0.95));
+zone(0.3, 4.5, -3.4, -0.9, VLANS[60].color, 'AI Lab', V(0.35, 0.02, -0.95));
+zone(3.5, 5.7, 1.2, 3.2, VLANS[60].color, 'AI Lab (Wi-Fi)', V(3.55, 0.02, 3.15));
+zone(-2.4, 1.4, 0.8, 4.4, VLANS[20].color, 'Staff (Wi-Fi)', V(-2.35, 0.02, 4.35));
+zone(-7.8, -3.4, 2.2, 5.2, VLANS[50].color, 'Guest lounge', V(-7.75, 0.02, 5.15));
+
+/* --------------------------------------------------------------- devices */
+const deviceObjs = {};   // id -> { group, anchor, label }
+const pickables = [];
+function register(id, group, labelOffset = 0.35, side = false) {
+  deviceObjs[id] = { group };
+  group.traverse(o => { if (o.isMesh) { o.userData.id = id; pickables.push(o); } });
+  const d = DEVICES[id];
+  const el = document.createElement('div'); el.className = 'label';
+  const dotColor = d.dot || (d.vlans.length ? VLANS[d.vlans[0]].color : C.infra);
+  el.innerHTML = `<span class="dot" style="background:${dotColor}"></span>${id}`;
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.addEventListener('click', e => { e.stopPropagation(); select(id); });
+  const lbl = new CSS2DObject(el);
+  const bb = new THREE.Box3().setFromObject(group);
+  if (side) {
+    const left = side === 'left';
+    lbl.position.set(RX + (left ? -0.42 : 0.42), (bb.min.y + bb.max.y) / 2, FRONT + 0.05);
+    lbl.center.set(left ? 1 : 0, 0.5);
+  }
+  else lbl.position.set((bb.min.x + bb.max.x) / 2, bb.max.y + labelOffset, (bb.min.z + bb.max.z) / 2);
+  scene.add(lbl);
+  deviceObjs[id].label = lbl; deviceObjs[id].el = el;
+  deviceObjs[id].center = bb.getCenter(new THREE.Vector3());
+  return group;
+}
+
+// rack -----------------------------------------------------------------
+const RX = -6.9, RZ = -5.3;
+const rackG = new THREE.Group(); rackG.position.set(RX, 0, RZ); scene.add(rackG);
+{
+  const fm = mat('#2b2f36', { metalness: 0.6, roughness: 0.35 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.05, 2.1, 0.05, fm, sx * 0.325, 1.05, sz * 0.375, rackG);
+  box(0.7, 0.05, 0.8, fm, 0, 2.075, 0, rackG);
+  box(0.7, 0.05, 0.8, fm, 0, 0.025, 0, rackG);
+  box(0.7, 2.0, 0.02, mat('#3a3f47'), 0, 1.05, -0.39, rackG);
+  for (const sx of [-1, 1]) box(0.02, 2.0, 0.8, mat('#3a3f47', { transparent: true, opacity: 0.35 }), sx * 0.345, 1.05, 0, rackG);
+  box(0.6, 0.015, 0.6, fm, 0, 1.895, 0, rackG);
+}
+const FRONT = RZ + 0.4;   // rack front z (-4.9)
+
+// ONT-01
+{
+  const g = new THREE.Group(); g.position.set(RX + 0.1, 1.903, RZ + 0.2); scene.add(g);
+  box(0.26, 0.05, 0.18, mat('#f4f4f2', { roughness: 0.4 }), 0, 0.025, 0, g);
+  for (let i = 0; i < 4; i++) led(i === 3 ? '#00b8e6' : '#3ddc84', -0.08 + i * 0.03, 0.035, 0.091, g);
+  register('ONT-01', g, 0, true);
+}
+// FW-01
+{
+  const g = new THREE.Group(); g.position.set(RX, 1.64, RZ + 0.2); scene.add(g);
+  box(0.52, 0.07, 0.4, mat('#1e2228', { metalness: 0.5, roughness: 0.4 }), 0, 0.035, 0, g);
+  for (let i = 0; i < 6; i++) { box(0.03, 0.022, 0.01, '#c9ced6', -0.2 + i * 0.045, 0.035, 0.2, g); led('#3ddc84', -0.2 + i * 0.045, 0.058, 0.201, g, 0.008); }
+  box(0.08, 0.02, 0.005, mat('#111', { emissive: '#ff6a00', emissiveIntensity: 0.8 }), 0.17, 0.035, 0.201, g);
+  register('FW-01', g, 0, 'left');
+}
+// SW-01
+const SW1Y = 1.44;
+{
+  const g = new THREE.Group(); g.position.set(RX, SW1Y, RZ + 0.15); scene.add(g);
+  box(0.6, 0.06, 0.5, mat('#3d4450', { metalness: 0.45, roughness: 0.4 }), 0, 0.03, 0, g);
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) {
+    box(0.016, 0.013, 0.01, '#111', -0.26 + i * 0.03, 0.02 + r * 0.02, 0.25, g);
+    led('#3ddc84', -0.255 + i * 0.03, 0.05 - r * 0.042, 0.251, g, 0.006);
+  }
+  for (let i = 0; i < 4; i++) box(0.022, 0.012, 0.01, '#9aa3ad', 0.13 + i * 0.035, 0.03, 0.25, g);
+  register('SW-01', g, 0, true);
+}
+// NAS-01
+{
+  const g = new THREE.Group(); g.position.set(RX, 0.76, RZ + 0.17); scene.add(g);
+  box(0.36, 0.3, 0.45, mat('#22252a', { roughness: 0.5 }), 0, 0.15, 0, g);
+  for (let i = 0; i < 4; i++) { box(0.07, 0.24, 0.01, '#3b4048', -0.12 + i * 0.08, 0.15, 0.226, g); led('#3ddc84', -0.12 + i * 0.08, 0.255, 0.232, g, 0.009); }
+  register('NAS-01', g, 0, 'left');
+}
+// UPS-01
+{
+  const g = new THREE.Group(); g.position.set(RX, 0.05, RZ + 0.12); scene.add(g);
+  box(0.5, 0.32, 0.55, mat('#191b1f', { roughness: 0.55 }), 0, 0.16, 0, g);
+  box(0.12, 0.06, 0.005, mat('#111', { emissive: '#4fc3f7', emissiveIntensity: 0.9 }), 0.1, 0.22, 0.276, g);
+  led('#3ddc84', -0.15, 0.22, 0.277, g, 0.012);
+  register('UPS-01', g, 0, 'left');
+}
+
+// furniture -------------------------------------------------------------
+const wood = mat('#c8a97e', { roughness: 0.7 });
+const metal = mat('#9aa1a9', { metalness: 0.6, roughness: 0.35 });
+function desk(x, z, w = 1.6, d = 0.8) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box(w, 0.04, d, wood, 0, 0.74, 0, g);
+  for (const sx of [-1, 1]) box(0.04, 0.72, d - 0.08, metal, sx * (w / 2 - 0.06), 0.36, 0, g);
+  return g;
+}
+function chair(x, z, rot = 0) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
+  const c = mat('#37474f', { roughness: 0.8 });
+  box(0.46, 0.07, 0.46, c, 0, 0.47, 0, g);
+  box(0.46, 0.5, 0.06, c, 0, 0.78, 0.22, g);
+  cyl(0.025, 0.025, 0.4, metal, 0, 0.25, 0, g, 10);
+  cyl(0.25, 0.25, 0.03, metal, 0, 0.04, 0, g, 5);
+}
+function monitor(parent, x, z, c) {
+  const g = new THREE.Group(); g.position.set(x, 0.76, z); parent.add(g);
+  box(0.22, 0.015, 0.16, '#2a2d33', 0, 0.008, 0, g);
+  box(0.04, 0.28, 0.03, '#2a2d33', 0, 0.15, -0.03, g);
+  box(0.62, 0.37, 0.03, '#1a1c20', 0, 0.42, 0, g);
+  box(0.59, 0.34, 0.005, screenMat(c), 0, 0.42, 0.016, g);
+  box(0.42, 0.015, 0.14, '#e8e8e8', 0, 0.008, 0.28, g); // keyboard
+  return g;
+}
+function tower(x, z, color = '#24272c') {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box(0.2, 0.42, 0.45, mat(color, { roughness: 0.45, metalness: 0.2 }), 0, 0.21, 0, g);
+  led('#4fc3f7', 0, 0.37, 0.226, g, 0.012);
+  return g;
+}
+function laptop(parent, x, z, rotY, body = '#b8bec6', scr = '#3a6ea5', s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0.76, z); g.rotation.y = rotY; g.scale.setScalar(s); parent.add(g);
+  box(0.36, 0.02, 0.25, mat(body, { metalness: 0.5, roughness: 0.35 }), 0, 0.01, 0, g);
+  const lid = new THREE.Group(); lid.position.set(0, 0.02, -0.125); lid.rotation.x = -0.32; g.add(lid);
+  box(0.36, 0.24, 0.012, mat(body, { metalness: 0.5, roughness: 0.35 }), 0, 0.12, 0, lid);
+  box(0.34, 0.215, 0.003, screenMat(scr), 0, 0.12, 0.007, lid);
+  return g;
+}
+
+// workstations: STAFF (PC-01, PC-04) and AI LAB (PC-02, PC-03)
+const DZ = -2.45;
+const deskX = { 'PC-01': -3.4, 'PC-04': -1.4, 'PC-02': 1.4, 'PC-03': 3.4 };
+for (const [id, x] of Object.entries(deskX)) { desk(x, DZ); chair(x, DZ + 0.75); }
+{
+  const g = new THREE.Group(); scene.add(g);
+  const d = new THREE.Group(); d.position.set(deskX['PC-01'], 0, DZ); g.add(d);
+  monitor(d, 0, -0.15, '#3a6ea5');
+  const t = tower(deskX['PC-01'] + 0.62, DZ - 0.05, '#2b2e33'); g.add(t);
+  t.scale.set(0.8, 0.75, 0.8);
+  register('PC-01', g, 0.3);
+}
+{
+  const g = new THREE.Group(); scene.add(g);
+  const d = new THREE.Group(); d.position.set(deskX['PC-02'], 0, DZ); g.add(d);
+  monitor(d, -0.33, -0.15, '#1f8a5b'); monitor(d, 0.33, -0.15, '#1f8a5b');
+  g.add(tower(deskX['PC-02'] + 0.95, DZ - 0.05, '#1b1d21'));
+  register('PC-02', g, 0.3);
+}
+{
+  const g = new THREE.Group(); scene.add(g);
+  const d = new THREE.Group(); d.position.set(deskX['PC-03'], 0, DZ); g.add(d);
+  monitor(d, 0, -0.15, '#7b3fa0');
+  g.add(tower(deskX['PC-03'] + 0.62, DZ - 0.05, '#2b2e33'));
+  register('PC-03', g, 0.3);
+}
+{ // iMac
+  const g = new THREE.Group(); scene.add(g);
+  const d = new THREE.Group(); d.position.set(deskX['PC-04'], 0.76, DZ - 0.15); g.add(d);
+  const body = mat('#7fa7d9', { metalness: 0.3, roughness: 0.35 });
+  box(0.2, 0.01, 0.16, body, 0, 0.005, 0.02, d);
+  box(0.16, 0.26, 0.012, body, 0, 0.14, -0.04, d).rotation.x = 0.18;
+  box(0.6, 0.42, 0.014, body, 0, 0.42, 0, d);
+  box(0.57, 0.33, 0.003, screenMat('#4a7fc1'), 0, 0.46, 0.008, d);
+  box(0.4, 0.012, 0.13, '#f0f0f0', 0, 0.006, 0.3, d);
+  register('PC-04', g, 0.3);
+}
+
+// printer
+{
+  box(0.75, 0.62, 0.5, mat('#d9d4cb'), -4.6, 0.31, -5.5, scene);
+  const g = new THREE.Group(); g.position.set(-4.6, 0.62, -5.5); scene.add(g);
+  box(0.5, 0.28, 0.44, mat('#eceff1', { roughness: 0.5 }), 0, 0.14, 0, g);
+  box(0.5, 0.06, 0.44, mat('#455a64'), 0, 0.31, 0, g);
+  box(0.36, 0.015, 0.2, '#fafafa', 0, 0.17, 0.25, g);
+  box(0.12, 0.05, 0.005, mat('#111', { emissive: '#4fc3f7', emissiveIntensity: 0.8 }), 0.15, 0.31, 0.221, g);
+  register('PRN-01', g, 0.3);
+}
+
+// SW-02 on a wall shelf (back wall, right side)
+const S2 = V(6.2, 1.1, -5.78);
+{
+  box(0.6, 0.03, 0.3, wood, S2.x, S2.y - 0.015, S2.z, scene);
+  const g = new THREE.Group(); g.position.copy(S2); scene.add(g);
+  box(0.34, 0.045, 0.2, mat('#3d4450', { metalness: 0.45, roughness: 0.4 }), 0, 0.0225, 0, g);
+  for (let i = 0; i < 8; i++) { box(0.016, 0.013, 0.01, '#111', -0.13 + i * 0.026, 0.022, 0.1, g); led('#3ddc84', -0.13 + i * 0.026, 0.038, 0.101, g, 0.006); }
+  register('SW-02', g, 0.3);
+}
+
+// AP-01 hanging from the ceiling
+const AP = V(1.8, 2.82, 1.1);
+{
+  const g = new THREE.Group(); g.position.copy(AP); scene.add(g);
+  cyl(0.21, 0.23, 0.045, mat('#fafafa', { roughness: 0.35 }), 0, 0, 0, g, 40);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.008, 8, 40), new THREE.MeshBasicMaterial({ color: '#3ddc84' }));
+  ring.rotation.x = Math.PI / 2; ring.position.y = -0.024; g.add(ring);
+  cyl(0.015, 0.015, 0.16, metal, 0, 0.1, 0, g, 8);
+  register('AP-01', g, 0.15);
+}
+
+// wireless STAFF: meeting table with LT-01, LT-03, TAB-01, MOB-01
+const MT = V(-0.5, 0, 2.6);
+{
+  const t = new THREE.Group(); t.position.copy(MT); scene.add(t);
+  cyl(1.0, 1.0, 0.04, wood, 0, 0.74, 0, t, 48);
+  cyl(0.06, 0.06, 0.72, metal, 0, 0.37, 0, t, 12);
+  cyl(0.4, 0.4, 0.03, metal, 0, 0.015, 0, t, 24);
+  for (const a of [0.6, 2.2, 3.6, 5.0]) chair(MT.x + Math.cos(a) * 1.35, MT.z + Math.sin(a) * 1.35, -a - Math.PI / 2);
+}
+{
+  const g = new THREE.Group(); scene.add(g);
+  laptop(g, MT.x - 0.45, MT.z - 0.35, 0.5, '#8e959e', '#3a6ea5');
+  register('LT-01', g, 0.15);
+}
+{
+  const g = new THREE.Group(); scene.add(g);
+  laptop(g, MT.x + 0.5, MT.z - 0.25, -0.6, '#d7dbe0', '#4a7fc1', 0.95);
+  register('LT-03', g, 0.15);
+}
+{
+  const g = new THREE.Group(); g.position.set(MT.x + 0.3, 0.765, MT.z + 0.5); g.rotation.y = 0.3; scene.add(g);
+  box(0.18, 0.012, 0.25, mat('#cfd4da', { metalness: 0.5, roughness: 0.3 }), 0, 0.006, 0, g);
+  box(0.165, 0.003, 0.23, screenMat('#5b8fd6'), 0, 0.0135, 0, g);
+  register('TAB-01', g, 0.2);
+}
+{
+  const g = new THREE.Group(); g.position.set(MT.x - 0.4, 0.765, MT.z + 0.45); g.rotation.y = -0.4; scene.add(g);
+  box(0.075, 0.01, 0.155, mat('#2b2e33', { roughness: 0.3 }), 0, 0.005, 0, g);
+  box(0.068, 0.002, 0.145, screenMat('#5b8fd6'), 0, 0.011, 0, g);
+  register('MOB-01', g, 0.2);
+}
+// LT-02 on its own desk (AI LAB, Wi-Fi)
+{
+  desk(4.6, 2.2, 1.4, 0.75); chair(4.6, 2.9);
+  const g = new THREE.Group(); scene.add(g);
+  laptop(g, 4.6, 2.15, 0, '#2b2e33', '#1f8a5b', 1.05);
+  const glow = box(0.38, 0.004, 0.27, new THREE.MeshBasicMaterial({ color: '#27ae60', transparent: true, opacity: 0.35 }), 4.6, 0.742, 2.15, g);
+  glow.castShadow = false;
+  register('LT-02', g, 0.15);
+}
+// guest lounge
+{
+  const sofa = mat('#6d7b8c', { roughness: 0.9 });
+  box(0.9, 0.42, 2.0, sofa, -7.1, 0.21, 3.7, scene);
+  box(0.25, 0.45, 2.0, sofa, -7.45, 0.62, 3.7, scene);
+  for (const sz of [-1, 1]) box(0.9, 0.25, 0.2, sofa, -7.1, 0.5, 3.7 + sz * 0.9, scene);
+  box(1.0, 0.04, 0.7, wood, -5.6, 0.4, 3.7, scene);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.04, 0.38, 0.04, metal, -5.6 + sx * 0.45, 0.19, 3.7 + sz * 0.3, scene);
+  const g = new THREE.Group(); scene.add(g);
+  const lap = laptop(g, -5.75, 3.6, 1.2, '#a0a7b0', '#e2b007', 0.95); lap.position.y = 0.42;
+  const ph = new THREE.Group(); ph.position.set(-5.3, 0.425, 3.9); ph.rotation.y = 0.5; g.add(ph);
+  box(0.075, 0.01, 0.155, mat('#f0f0f0'), 0, 0.005, 0, ph);
+  box(0.068, 0.002, 0.145, screenMat('#e2b007'), 0, 0.011, 0, ph);
+  register('GUEST', g, 0.2);
+  // plant
+  cyl(0.15, 0.12, 0.35, '#d7ccc8', -4.0, 0.175, 4.8, scene, 16);
+  const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), mat('#5a9e5a', { roughness: 0.9, flatShading: true }));
+  leaf.position.set(-4.0, 0.65, 4.8); leaf.castShadow = true; scene.add(leaf);
+}
+
+// Internet / ISP cloud outside the building
+const CLOUD = V(RX + 0.1, 4.3, -8.6);
+{
+  const cm = mat('#ffffff', { roughness: 0.95 });
+  for (const [x, y, z, r] of [[0, 0, 0, 0.7], [0.75, -0.1, 0.1, 0.55], [-0.75, -0.15, 0, 0.5], [0.3, 0.35, -0.1, 0.5], [-0.35, 0.3, 0.1, 0.45]]) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), cm);
+    s.position.set(CLOUD.x + x, CLOUD.y + y, CLOUD.z + z); scene.add(s);
+  }
+  const d = document.createElement('div'); d.className = 'cloud'; d.textContent = 'Internet / ISP';
+  const o = new CSS2DObject(d); o.position.set(CLOUD.x, CLOUD.y + 1.0, CLOUD.z); scene.add(o); zoneLabels.push(o);
+}
+
+/* ---------------------------------------------------------------- cables */
+function roundedPath(pts, r = 0.1) {
+  const path = new THREE.CurvePath();
+  let prev = pts[0].clone();
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    const d1 = b.clone().sub(a), d2 = c.clone().sub(b);
+    const l1 = d1.length(), l2 = d2.length();
+    const rr = Math.min(r, l1 / 2, l2 / 2);
+    const p1 = b.clone().sub(d1.normalize().multiplyScalar(rr));
+    const p2 = b.clone().add(d2.normalize().multiplyScalar(rr));
+    if (prev.distanceTo(p1) > 1e-4) path.add(new THREE.LineCurve3(prev, p1));
+    if (rr > 1e-4) path.add(new THREE.QuadraticBezierCurve3(p1, b.clone(), p2));
+    prev = p2;
+  }
+  path.add(new THREE.LineCurve3(prev, pts[pts.length - 1].clone()));
+  return path;
+}
+const cables = [];
+const powerGroup = new THREE.Group(); scene.add(powerGroup);
+const wifiGroup = new THREE.Group(); scene.add(wifiGroup);
+const trafficGroup = new THREE.Group(); scene.add(trafficGroup);
+
+function solidCable(pts, color, radius, vlans, kind, opts = {}) {
+  const curve = opts.curve || roundedPath(pts);
+  const len = curve.getLength();
+  const m = mat(color, { roughness: 0.45, ...(opts.glow ? { emissive: color, emissiveIntensity: 0.6 } : {}) });
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, Math.ceil(len * 30)), radius, 8, false), m);
+  mesh.castShadow = true;
+  (opts.parent || scene).add(mesh);
+  const cab = { curve, len, meshes: [mesh], vlans, kind };
+  cables.push(cab);
+  return cab;
+}
+function dashedCable(curve, color, radius, vlans, kind, parent, dash = 0.12) {
+  const len = curve.getLength();
+  const n = Math.max(4, Math.floor(len / dash));
+  const m = new THREE.MeshBasicMaterial({ color });
+  const meshes = [];
+  for (let i = 0; i < n; i += 2) {
+    const pts = [];
+    for (let k = 0; k <= 3; k++) pts.push(curve.getPointAt(Math.min(1, (i + k / 3 * 0.95) / n)));
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 3, radius, 5, false), m);
+    parent.add(mesh); meshes.push(mesh);
+  }
+  const cab = { curve, len, meshes, vlans, kind };
+  cables.push(cab);
+  return cab;
+}
+function addTraffic(cab, colors, count = 2, speed = 0.9, size = 0.03) {
+  for (let i = 0; i < count; i++) {
+    const color = colors[i % colors.length];
+    const s = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({ color }));
+    trafficGroup.add(s);
+    particles.push({ s, cab, t: i / count, speed: speed / cab.len, dir: i % 2 ? -1 : 1, vlan: cab.vlanOf ? cab.vlanOf[i % colors.length] : null });
+  }
+}
+const particles = [];
+const col = v => VLANS[v].color;
+
+// fiber from the ISP into ONT-01
+const fiber = solidCable([V(CLOUD.x, CLOUD.y - 0.6, CLOUD.z + 0.3), V(CLOUD.x, 2.6, -7.2), V(CLOUD.x, 2.6, -5.5),
+  V(CLOUD.x, 1.95, -5.5), V(CLOUD.x, 1.95, -5.19)], C.fiber, 0.014, [], 'fiber', { glow: true });
+addTraffic(fiber, [C.fiber], 3, 1.2, 0.035);
+
+// WAN: ONT-01 -> FW-01 (em0)
+const wan = solidCable([V(RX + 0.18, 1.928, FRONT - 0.11), V(RX + 0.18, 1.928, FRONT + 0.06), V(RX + 0.36, 1.85, FRONT + 0.06),
+  V(RX + 0.36, 1.675, FRONT + 0.06), V(RX + 0.2, 1.675, FRONT + 0.06), V(RX + 0.2, 1.675, FRONT - 0.01)], C.wan, 0.011, [], 'wan');
+addTraffic(wan, ['#ffffff'], 2, 0.6, 0.022);
+
+// trunk FW-01 -> SW-01
+const t1 = solidCable([V(RX - 0.2, 1.675, FRONT), V(RX - 0.2, 1.675, FRONT + 0.08), V(RX - 0.4, 1.6, FRONT + 0.08),
+  V(RX - 0.4, SW1Y + 0.04, FRONT + 0.08), V(RX - 0.26, SW1Y + 0.04, FRONT + 0.08), V(RX - 0.26, SW1Y + 0.04, FRONT - 0.01)], C.trunk, 0.016, ALL, 'trunk');
+t1.vlanOf = ALL; addTraffic(t1, ALL.map(col), 6, 0.5, 0.022);
+
+// SW-01 access ports -> devices (Ethernet, VLAN colored)
+function fromSW1(k, rest, vlan, id) {
+  const px = RX - 0.2 + k * 0.03;
+  const lane = FRONT + 0.16 + k * 0.05;
+  const pts = [V(px, SW1Y + 0.02, FRONT), V(px, SW1Y + 0.02, lane), V(RX + 0.45 + k * 0.025, SW1Y + 0.02, lane),
+    V(RX + 0.45 + k * 0.025, 0.02, lane), ...rest(lane)];
+  const cab = solidCable(pts, col(vlan), 0.011, [vlan], 'eth');
+  cab.to = id; addTraffic(cab, [col(vlan)], 2, 0.9);
+  return cab;
+}
+// NAS-01 (inside the rack)
+{
+  const k = 0, px = RX - 0.2;
+  const cab = solidCable([V(px, SW1Y + 0.02, FRONT), V(px, SW1Y + 0.02, FRONT + 0.1), V(RX - 0.22, 1.0, FRONT + 0.1),
+    V(RX - 0.22, 1.0, FRONT - 0.04)], col(30), 0.011, [30], 'eth');
+  addTraffic(cab, [col(30)], 2, 0.5);
+}
+fromSW1(1, lane => [V(-4.05, 0.02, lane), V(-4.05, 0.02, -5.5), V(-4.05, 0.85, -5.5), V(-4.33, 0.85, -5.5)], 40, 'PRN-01');
+fromSW1(2, lane => [V(-3.4 + 0.62, 0.02, lane), V(-2.78, 0.02, DZ - 0.4), V(-2.78, 0.2, DZ - 0.4), V(-2.78, 0.2, DZ - 0.27)], 20, 'PC-01');
+fromSW1(3, lane => [V(-1.4 + 0.72, 0.02, lane), V(-0.68, 0.02, DZ - 0.38), V(-0.68, 0.74, DZ - 0.38), V(-1.4, 0.9, DZ - 0.38), V(-1.4, 0.9, DZ - 0.16)], 20, 'PC-04');
+fromSW1(4, lane => [V(1.4 + 0.95, 0.02, lane), V(2.35, 0.02, DZ - 0.4), V(2.35, 0.2, DZ - 0.4), V(2.35, 0.2, DZ - 0.27)], 60, 'PC-02');
+fromSW1(5, lane => [V(3.4 + 0.62, 0.02, lane), V(4.02, 0.02, DZ - 0.4), V(4.02, 0.2, DZ - 0.4), V(4.02, 0.2, DZ - 0.27)], 60, 'PC-03');
+
+// trunk SW-01 -> SW-02 (along the back wall, up to the shelf)
+{
+  const k = 6, px = RX - 0.2 + k * 0.03, lane = FRONT + 0.16 + k * 0.05;
+  const cab = solidCable([V(px, SW1Y + 0.02, FRONT), V(px, SW1Y + 0.02, lane), V(RX + 0.6, SW1Y + 0.02, lane), V(RX + 0.6, 0.02, lane),
+    V(6.65, 0.02, lane), V(6.65, 0.02, S2.z), V(6.65, 1.12, S2.z), V(S2.x + 0.17, 1.12, S2.z)], C.trunk, 0.016, [10, 20, 50, 60], 'trunk');
+  cab.vlanOf = [10, 20, 50, 60]; addTraffic(cab, [10, 20, 50, 60].map(col), 8, 1.0, 0.026);
+}
+// trunk SW-02 -> AP-01 (cable tray under the ceiling)
+{
+  const pts = [V(S2.x - 0.17, 1.12, S2.z), V(5.75, 1.12, S2.z), V(5.75, 2.97, S2.z), V(5.75, 2.97, AP.z), V(AP.x, 2.97, AP.z), V(AP.x, 2.9, AP.z)];
+  const cab = solidCable(pts, C.trunk, 0.016, [10, 20, 50, 60], 'trunk');
+  cab.vlanOf = [10, 20, 50, 60]; addTraffic(cab, [10, 20, 50, 60].map(col), 8, 1.0, 0.026);
+  const tray = mat('#b0b7bf', { metalness: 0.5, roughness: 0.4 });
+  box(0.12, 0.02, AP.z - S2.z, tray, 5.75, 2.95, (AP.z + S2.z) / 2, scene);
+  box(5.75 - AP.x, 0.02, 0.12, tray, (5.75 + AP.x) / 2, 2.95, AP.z, scene);
+}
+
+// backup power from UPS-01 (dashed red, like the physical diagram)
+const UPSB = V(RX - 0.2, 0.3, RZ - 0.18);
+function powerLine(pts) { dashedCable(roundedPath(pts, 0.08), C.power, 0.009, [], 'power', powerGroup, 0.09); }
+for (const [y, z] of [[1.93, RZ + 0.1], [1.675, RZ + 0.05], [SW1Y + 0.03, RZ - 0.05], [0.9, RZ - 0.05]])
+  powerLine([UPSB, V(RX - 0.27, 0.3, RZ - 0.3), V(RX - 0.27, y, RZ - 0.3), V(RX - 0.12, y, RZ - 0.3), V(RX - 0.12, y, z - 0.02)]);
+powerLine([UPSB, V(RX - 0.27, 0.3, RZ - 0.3), V(RX - 0.27, 0.06, -5.9), V(6.8, 0.06, -5.9), V(6.8, 1.13, -5.9), V(S2.x + 0.17, 1.13, -5.84)]);
+powerLine([V(6.8, 1.13, -5.9), V(6.8, 3.02, -5.9), V(6.8, 3.02, AP.z + 0.06), V(AP.x, 3.02, AP.z + 0.06), V(AP.x, 2.86, AP.z + 0.06)]);
+
+// Wi-Fi: coverage + links from AP-01 to the wireless devices
+const wifiLinks = [['LT-01', 20], ['LT-03', 20], ['TAB-01', 20], ['MOB-01', 20], ['LT-02', 60], ['GUEST', 50]];
+for (const [id, v] of wifiLinks) {
+  const tgt = deviceObjs[id].center.clone(); tgt.y += 0.08;
+  const a = AP.clone(); a.y -= 0.05;
+  const mid = a.clone().lerp(tgt, 0.5); mid.y += 0.5;
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, tgt);
+  const cab = dashedCable(curve, col(v), 0.008, [v], 'wifi', wifiGroup, 0.14);
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: col(v) }));
+  wifiGroup.add(s);
+  particles.push({ s, cab, t: Math.random(), speed: 0.35 / cab.len * 3, dir: 1 });
+}
+const waves = [];
+for (let i = 0; i < 3; i++) {
+  const w = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65),
+    new THREE.MeshBasicMaterial({ color: '#2f80ed', transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, wireframe: false }));
+  w.position.copy(AP); wifiGroup.add(w); waves.push({ w, o: i / 3 });
+}
+
+/* -------------------------------------------------------------------- UI */
+const vlansEl = document.getElementById('vlans');
+for (const v of ALL) {
+  const row = document.createElement('div'); row.className = 'vlan'; row.dataset.v = v;
+  row.innerHTML = `<span class="sw" style="background:${VLANS[v].color}"></span>VLAN ${v} · ${VLANS[v].name}<span class="net">${VLANS[v].net}</span>`;
+  row.addEventListener('click', () => setFilter(filter === v ? null : v));
+  vlansEl.appendChild(row);
+}
+let filter = null;
+function setOpacity(obj, op) {
+  obj.traverse(o => {
+    if (!o.material) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms) {
+      if (m.userData.baseOpacity === undefined) { m.userData.baseOpacity = m.opacity; m.userData.baseTransparent = m.transparent; }
+      m.opacity = m.userData.baseOpacity * op;
+      m.transparent = op < 1 || m.userData.baseTransparent;
+      m.depthWrite = op >= 1 && !m.userData.baseTransparent ? true : m.depthWrite;
+    }
+  });
+}
+function setFilter(v) {
+  filter = v;
+  document.querySelectorAll('.vlan').forEach(r => r.classList.toggle('active', +r.dataset.v === v));
+  for (const [id, o] of Object.entries(deviceObjs)) {
+    const on = v === null || DEVICES[id].vlans.includes(v);
+    setOpacity(o.group, on ? 1 : 0.15);
+    o.el.style.opacity = on ? 1 : 0.25;
+  }
+  for (const c of cables) {
+    const on = v === null || c.vlans.includes(v);
+    for (const m of c.meshes) setOpacity(m, on ? 1 : 0.1);
+  }
+  for (const p of particles) {
+    const on = v === null || p.cab.vlans.includes(v) && (p.vlan == null || p.vlan === v || !p.cab.vlanOf);
+    p.s.visible = on;
+  }
+}
+
+const info = document.getElementById('info');
+function chips(vlans) {
+  if (!vlans.length) return '<span style="color:#5d6b7a">n/a</span>';
+  return vlans.map(v => `<span class="chip" style="background:${VLANS[v].color}">${v} ${VLANS[v].name}</span>`).join('');
+}
+function showOverview() {
+  info.innerHTML = `<h2>Network summary</h2>
+    <table>
+      <tr><td>Topology</td><td>ISP fiber → ONT-01 → FW-01 (OPNsense) → SW-01 → PCs, NAS-01, PRN-01, SW-02 → AP-01</td></tr>
+      <tr><td>Segmentation</td><td>6 VLANs, 802.1Q trunks between FW-01, SW-01, SW-02 and AP-01</td></tr>
+      <tr><td>Addressing</td><td>/24 per VLAN, gateway and DNS at .1 (FW-01)</td></tr>
+      <tr><td>Wireless</td><td>SSIDs STAFF, GUEST and AI-LAB with WPA3</td></tr>
+      <tr><td>Security</td><td>Default deny between VLANs; GUESTS isolated from internal networks</td></tr>
+      <tr><td>Backup power</td><td>UPS-01 protects ONT, firewall, switches, AP and NAS</td></tr>
+    </table>`;
+}
+let selected = null, selBox = null;
+function select(id) {
+  if (selected) deviceObjs[selected].el.classList.remove('sel');
+  if (selBox) { scene.remove(selBox); selBox = null; }
+  selected = id;
+  if (!id) { showOverview(); return; }
+  const o = deviceObjs[id], d = DEVICES[id];
+  o.el.classList.add('sel');
+  selBox = new THREE.BoxHelper(o.group, '#ff6a00'); scene.add(selBox);
+  info.innerHTML = `<button class="close" title="Close">×</button><p class="id">${id === 'GUEST' ? 'Guest devices' : id}</p>
+    <p class="eq">${d.eq}</p><table><tr><td>VLAN</td><td>${chips(d.vlans.length === 6 ? ALL : d.vlans)}</td></tr>
+    ${d.rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>`;
+  info.querySelector('.close').onclick = () => select(null);
+  const c = o.center;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const dist = Math.max(2.2, Math.min(5, camera.position.distanceTo(controls.target) * 0.6));
+  flyTo(c.clone().add(dir.multiplyScalar(dist)).setY(Math.max(c.y + 1.0, 1.2)), c);
+}
+showOverview();
+
+// camera views
+const VIEWS = {
+  overview: [V(8.6, 8.2, 10.4), V(-0.5, 0.45, -0.7)],
+  rack:     [V(-4.1, 2.3, -1.5), V(-6.3, 1.0, -5.0)],
+  desks:    [V(0.0, 2.9, 2.0), V(0.0, 0.6, -2.6)],
+  wireless: [V(4.8, 4.4, 7.6), V(1.0, 1.0, 1.8)],
+  guest:    [V(-1.6, 2.9, 7.4), V(-5.6, 0.5, 3.6)],
+  top:      [V(0.01, 20, 0.6), V(0, 0, 0)],
+};
+let fly = null;
+function flyTo(pos, target) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, k: 0 }; }
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x === b));
+  const [p, t] = VIEWS[b.dataset.view]; flyTo(p.clone(), t.clone());
+}));
+const layers = { labels: true, wifi: true, power: true, traffic: true };
+function setLayer(name, on) {
+  layers[name] = on;
+  document.querySelector(`#layers [data-layer="${name}"]`).classList.toggle('on', on);
+  if (name === 'labels') labelRenderer.domElement.style.display = on ? '' : 'none';
+  if (name === 'wifi') wifiGroup.visible = on;
+  if (name === 'power') powerGroup.visible = on;
+  if (name === 'traffic') trafficGroup.visible = on;
+}
+document.querySelectorAll('#layers button').forEach(b => b.addEventListener('click', () => setLayer(b.dataset.layer, !layers[b.dataset.layer])));
+
+// picking
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  select(hit ? hit.object.userData.id : null);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  renderer.domElement.style.cursor = ray.intersectObjects(pickables, false).length ? 'pointer' : '';
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
+});
+
+// initial state from the URL (e.g. ?view=rack&select=FW-01&vlan=20)
+const v0 = VIEWS[params.get('view')] || VIEWS.overview;
+camera.position.copy(v0[0]); controls.target.copy(v0[1]);
+if (params.get('view')) document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x.dataset.view === params.get('view')));
+for (const l of ['labels', 'wifi', 'power', 'traffic']) if (params.get(l) === '0') setLayer(l, false);
+if (params.get('vlan')) setFilter(+params.get('vlan'));
+if (params.get('select') && DEVICES[params.get('select')]) {
+  const id = params.get('select'); const keep = [camera.position.clone(), controls.target.clone()];
+  select(id); fly = null; camera.position.copy(keep[0]); controls.target.copy(keep[1]);
+}
+
+/* ------------------------------------------------------------------ loop */
+const clock = new THREE.Clock();
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (fly) {
+    fly.k = Math.min(1, fly.k + dt / 1.1);
+    const e = fly.k < 0.5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2;
+    camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e);
+    if (fly.k >= 1) fly = null;
+  }
+  controls.update();
+  for (const p of particles) {
+    p.t = (p.t + p.speed * dt * p.dir + 1) % 1;
+    p.s.position.copy(p.cab.curve.getPointAt(p.t));
+  }
+  for (const b of blinkers) b.m.visible = Math.sin(t * b.speed + b.phase) > -0.6;
+  for (const w of waves) {
+    const k = (t * 0.35 + w.o) % 1;
+    w.w.scale.setScalar(0.3 + k * 4.5); w.w.material.opacity = 0.07 * (1 - k);
+  }
+  if (selBox) selBox.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+window.__ready = true;
+</script>
+</body>
+</html>

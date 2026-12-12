@@ -1,0 +1,17 @@
+# IDE
+.idea/
+
+# Raw material not part of the final deliverable
+photos/
+SOHO_NETWORK.pdf
+instructions.md
+Logical_Network_Topology.jpeg
+Physical_Network_Topology.jpeg
+
+# OS / temporary files
+.DS_Store
+Thumbs.db
+*.aux
+*.log
+*.out
+*.toc
