@@ -1,14 +1,24 @@
-# IDE
-.idea/
+# ------------------------------------------------------------------
+# Published on GitHub:
+#   README.md, docs/ (3D model), report/SOHO_GuillermoAlvarez.pdf,
+#   report/figures/
+# Everything below stays on this computer only.
+# ------------------------------------------------------------------
 
-# Raw material not part of the final deliverable
+# Report source and build tooling
+report/SOHO_GuillermoAlvarez.md
+report/build.sh
+report/tools/
+
+# Submission copies, video and social media material
+deliverables/
+
+# Raw screenshots
 photos/
-SOHO_NETWORK.pdf
-instructions.md
-Logical_Network_Topology.jpeg
-Physical_Network_Topology.jpeg
 
-# OS / temporary files
+# IDE / OS / LaTeX temporary files
+.idea/
+.vscode/
 .DS_Store
 Thumbs.db
 *.aux

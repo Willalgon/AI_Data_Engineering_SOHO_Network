@@ -62,6 +62,13 @@
     white-space: nowrap; pointer-events: none; }
   .cloud { font-size: 13px; font-weight: 700; color: #1d2733; background: rgba(255,255,255,.85); padding: 3px 9px;
     border-radius: 8px; pointer-events: none; }
+  #tourbtn { width: 100%; margin-bottom: 12px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  #tourbtn.on { background: var(--ink); border-color: var(--ink); }
+  #caption { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: 760px; padding: 12px 22px;
+    border-radius: 12px; background: rgba(29,39,51,.9); color: #fff; font-size: 19px; font-weight: 600; line-height: 1.35;
+    text-align: center; opacity: 0; transition: opacity .45s; pointer-events: none; z-index: 5; }
+  #caption.show { opacity: 1; }
+  #caption small { display: block; font-size: 14px; font-weight: 400; color: #c9d3de; margin-top: 3px; }
   body.shot #controls, body.shot #info, body.shot #title .hint { display: none; }
   @media (max-width: 900px) { #legend, #info { display: none; } #controls { width: 190px; } }
 </style>
@@ -74,6 +81,7 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="caption"></div>
 
 <header class="card" id="title">
   <h1>SOHO Network: AI &amp; Data Engineering Lab</h1>
@@ -83,6 +91,7 @@
 </header>
 
 <div class="card" id="controls">
+  <button id="tourbtn">▶ Play tour</button>
   <h2>Views</h2>
   <div class="btns" id="views">
     <button data-view="overview" class="on">Overview</button>
@@ -864,20 +873,69 @@ addEventListener('resize', () => {
 });
 
 // initial state from the URL (e.g. ?view=rack&select=FW-01&vlan=20)
-const v0 = VIEWS[params.get('view')] || VIEWS.overview;
+const has = (o, k) => k !== null && Object.prototype.hasOwnProperty.call(o, k);
+const v0 = has(VIEWS, params.get('view')) ? VIEWS[params.get('view')] : VIEWS.overview;
 camera.position.copy(v0[0]); controls.target.copy(v0[1]);
 if (params.get('view')) document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x.dataset.view === params.get('view')));
 for (const l of ['labels', 'wifi', 'power', 'traffic']) if (params.get(l) === '0') setLayer(l, false);
-if (params.get('vlan')) setFilter(+params.get('vlan'));
-if (params.get('select') && DEVICES[params.get('select')]) {
+if (has(VLANS, params.get('vlan'))) setFilter(+params.get('vlan'));
+if (has(DEVICES, params.get('select'))) {
   const id = params.get('select'); const keep = [camera.position.clone(), controls.target.clone()];
   select(id); fly = null; camera.position.copy(keep[0]); controls.target.copy(keep[1]);
 }
+
+/* ------------------------------------------------------------------ guided tour */
+const caption = document.getElementById('caption');
+const tourBtn = document.getElementById('tourbtn');
+function say(main, sub = '') { caption.innerHTML = main + (sub ? `<small>${sub}</small>` : ''); caption.classList.add('show'); }
+function view(name) {
+  document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x.dataset.view === name));
+  const [p, t] = VIEWS[name]; flyTo(p.clone(), t.clone());
+}
+const TOUR = [
+  [0.0,  () => { select(null); setFilter(null); view('overview'); tour.orbit = 0.10;
+                 say('SOHO network for an AI &amp; Data Engineering Lab', '6 VLANs · OPNsense firewall · managed switches · Wi-Fi 6'); }],
+  [6.5,  () => { tour.orbit = 0; view('rack'); say('Network closet', 'ISP fiber → ONT-01 → FW-01 (OPNsense) → SW-01, protected by UPS-01'); }],
+  [9.5,  () => { select('FW-01'); say('FW-01 · OPNsense router / firewall', 'Default gateway, NAT, DHCP and DNS for all six VLANs'); }],
+  [13.5, () => { select('SW-01'); say('SW-01 · Main managed switch', '802.1Q trunks carry every VLAN to the rest of the office'); }],
+  [17.0, () => { select('NAS-01'); say('NAS-01 · Network storage', 'Datasets, AI models and backups in VLAN 30 · SERVERS'); }],
+  [20.5, () => { select(null); view('desks'); say('Workstations', 'Wired PCs for STAFF (VLAN 20) and the AI LAB (VLAN 60)'); }],
+  [23.5, () => { select('PC-02'); say('PC-02 · GPU workstation', 'High-performance desktop for AI tasks in VLAN 60 · AI LAB'); }],
+  [27.5, () => { select(null); view('wireless'); say('AP-01 · Wi-Fi 6 access point', 'One SSID per VLAN, secured with WPA3'); }],
+  [30.0, () => { select('AP-01'); }],
+  [33.5, () => { select(null); view('overview'); setFilter(20); say('Each VLAN can be isolated', 'VLAN 20 · STAFF'); }],
+  [37.0, () => { setFilter(60); say('Each VLAN can be isolated', 'VLAN 60 · AI LAB'); }],
+  [40.5, () => { setFilter(50); view('guest'); say('VLAN 50 · GUESTS', 'Internet access only, blocked from every internal network'); }],
+  [45.0, () => { setFilter(null); view('top'); say('The whole office floor', 'Every device, cable and VLAN in one model'); }],
+  [49.0, () => { view('overview'); tour.orbit = 0.10;
+                 say('Explore the model', 'willalgon.github.io/AI_Data_Engineering_SOHO_Network'); }],
+  [55.0, () => stopTour()],
+];
+const tour = { on: false, t: 0, i: 0, orbit: 0, done: false };
+function startTour() { Object.assign(tour, { on: true, t: 0, i: 0, orbit: 0, done: false }); tourBtn.classList.add('on'); tourBtn.textContent = '■ Stop tour'; }
+function stopTour() {
+  Object.assign(tour, { on: false, orbit: 0, done: true });
+  caption.classList.remove('show'); tourBtn.classList.remove('on'); tourBtn.textContent = '▶ Play tour';
+}
+tourBtn.addEventListener('click', () => tour.on ? stopTour() : startTour());
+renderer.domElement.addEventListener('pointerdown', () => { if (tour.on) stopTour(); });
+function tourStep(dt) {
+  if (!tour.on) return;
+  tour.t += dt;
+  while (tour.on && tour.i < TOUR.length && tour.t >= TOUR[tour.i][0]) TOUR[tour.i++][1]();
+  if (tour.orbit && !fly) {
+    const a = tour.orbit * dt, off = camera.position.clone().sub(controls.target);
+    off.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); camera.position.copy(controls.target).add(off);
+  }
+}
+window.startTour = startTour; window.__tour = tour;
+if (params.get('tour') === '1') startTour();
 
 /* ------------------------------------------------------------------ loop */
 const clock = new THREE.Clock();
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  tourStep(dt);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.1);
     const e = fly.k < 0.5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2;

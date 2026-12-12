@@ -4,6 +4,17 @@ Guillermo Álvarez González · Southern Utah University · CYBR 2500: Data Comm
 
 Final report (PDF): [report/SOHO_GuillermoAlvarez.pdf](report/SOHO_GuillermoAlvarez.pdf) · Interactive 3D model: <https://willalgon.github.io/AI_Data_Engineering_SOHO_Network/>
 
+## Repository structure
+
+```text
+├── README.md                          Project report (this page)
+├── docs/
+│   └── index.html                     Interactive 3D network model (GitHub Pages)
+└── report/
+    ├── SOHO_GuillermoAlvarez.pdf      Final report in APA format
+    └── figures/                       Topology diagrams and lab screenshots
+```
+
 # Executive Summary
 
 In this project we will design a SOHO Network for an AI & Data Engineering Lab, a company in charge of software development, datasets preparation and AI model experimentation and Data Analysis.
