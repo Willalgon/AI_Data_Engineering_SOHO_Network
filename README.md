@@ -490,7 +490,7 @@ The OPNsense configuration has to be stored too, regularly and stored securely. 
 
 # Budget Spreadsheet
 
-The budget workbook [SOHO_Budget.xlsx](report/SOHO_Budget.xlsx) is also embedded in the PDF report. It has a Summary tab and four support tabs: Desktops, Laptops, Network Equipment and Software. Each support tab lists the devices with their unit price, quantity and line total, and ends with a SUBTOTAL row. In the Summary tab, every subtotal is a formula linked to the SUBTOTAL row of its support tab, and every category name is a link that opens that tab.
+[SOHO_Budget.xlsx](report/SOHO_Budget.xlsx)
 
 | Category | Linked to | Subtotal (USD) |
 |:-------------------------|:-------------------------|:-------------------------|
