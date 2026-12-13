@@ -11,7 +11,8 @@ Final report (PDF): [report/SOHO_GuillermoAlvarez.pdf](report/SOHO_GuillermoAlva
 ├── docs/
 │   └── index.html                     Interactive 3D network model (GitHub Pages)
 └── report/
-    ├── SOHO_GuillermoAlvarez.pdf      Final report in APA format
+    ├── SOHO_GuillermoAlvarez.pdf      Final report in APA format (budget workbook embedded)
+    ├── SOHO_Budget.xlsx               Budget workbook with linked Summary tab
     └── figures/                       Topology diagrams and lab screenshots
 ```
 
@@ -489,13 +490,15 @@ The OPNsense configuration has to be stored too, regularly and stored securely. 
 
 # Budget Spreadsheet
 
-| Category | Subtotal (USD) |
-|:-------------------------------|:-------------------------------|
-| Desktops | \$8,072.44 |
-| Laptops | \$4,653.12 |
-| Network Equipment | \$7,842.41 |
-| Software | \$2,303.88 |
-| **GRAND TOTAL** | **\$22,871.85** |
+The budget workbook [SOHO_Budget.xlsx](report/SOHO_Budget.xlsx) is also embedded in the PDF report. It has a Summary tab and four support tabs: Desktops, Laptops, Network Equipment and Software. Each support tab lists the devices with their unit price, quantity and line total, and ends with a SUBTOTAL row. In the Summary tab, every subtotal is a formula linked to the SUBTOTAL row of its support tab, and every category name is a link that opens that tab.
+
+| Category | Linked to | Subtotal (USD) |
+|:-------------------------|:-------------------------|:-------------------------|
+| Desktops | `=Desktops!F6` | \$8,072.44 |
+| Laptops | `=Laptops!F5` | \$4,653.12 |
+| Network Equipment | `='Network Equipment'!F12` | \$7,842.41 |
+| Software | `=Software!F11` | \$2,303.88 |
+| **GRAND TOTAL** | `=SUM(C2:C5)` | **\$22,871.85** |
 
 *Table: Summary*
 
